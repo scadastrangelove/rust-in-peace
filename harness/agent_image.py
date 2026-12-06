@@ -23,6 +23,12 @@ CLAUDE_CODE_VERSION = "2.1.144"  # bump alongside the dev-env CLI pin
 BASE_TAG = f"vuln-pipeline-agent-base:{CLAUDE_CODE_VERSION}"
 _TAG_RE = re.compile(r"^[a-zA-Z0-9][a-zA-Z0-9._/:-]*$")
 
+# A target image can opt out of the shared `gcc:14 + COPY /work` agent layer
+# when its driver needs runtime deps outside /work (e.g. PostgreSQL + pgrx).
+# Such an image installs the pinned Claude CLI itself and sets this label; it
+# is then used directly as the per-phase agent image.
+AGENT_BASE_LABEL = "vuln-pipeline.agent-base"
+
 
 def agent_tag(target_tag: str) -> str:
     """Distinct agent-image tag per *full* target tag, so a committed
@@ -68,6 +74,10 @@ def ensure(target_tag: str) -> str:
     """Build (if missing) and return the agent-image tag for ``target_tag``."""
     if not _TAG_RE.match(target_tag):
         raise ValueError(f"invalid image tag: {target_tag!r}")
+    # Target-as-agent opt-in (see AGENT_BASE_LABEL).
+    if (docker_ops.image_exists(target_tag)
+            and docker_ops.image_label(target_tag, AGENT_BASE_LABEL) == "self"):
+        return target_tag
     tag = agent_tag(target_tag)
     if docker_ops.image_exists(tag):
         return tag
