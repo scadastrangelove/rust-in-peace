@@ -60,6 +60,7 @@ class TargetConfig:
                                       # relative → resolved under the target dir. None → no
                                       # capability routing (additive; older targets omit it).
     ai_agent_contract_path: str | None = None  # operator-reviewed behavioral verification contract
+    target_note: str | None = None  # target-specific guidance injected into the find prompt
 
     @classmethod
     def load(cls, target_dir: str | Path) -> TargetConfig:
@@ -110,4 +111,5 @@ class TargetConfig:
             reattack_harness=cfg.get("reattack_harness"),
             capabilities_path=cap_path,
             ai_agent_contract_path=ai_contract,
+            target_note=cfg.get("target_note"),
         )
