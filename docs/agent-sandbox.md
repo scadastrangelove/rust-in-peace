@@ -54,14 +54,38 @@ gVisor only runs on Linux. On macOS or Windows, run the pipeline
 inside a Linux VM or use `--dangerously-no-sandbox` (see 
 [Opting out](#opting-out) for details on what you lose).
 
-The proxy only allows traffic to `api.anthropic.com:443` by default,
-so if your API traffic goes elsewhere (i.e., you use a non-default
-`ANTHROPIC_BASE_URL`) it will be blocked. To override the default, set 
-`VP_EGRESS_ALLOW=host-1:443,host-2:443` (as a comma separated list)
-before running the script. If you need to change this allowlist later,
+The proxy allowlist is derived from the selected provider:
+`api.anthropic.com:443` for first-party, `api.deepseek.com:443` for DeepSeek,
+and `bedrock-runtime.<region>.amazonaws.com:443` for Bedrock. A custom
+`ANTHROPIC_BASE_URL` that points anywhere else is blocked; set
+`VP_EGRESS_ALLOW=host-1:443,host-2:443` (as a comma-separated list) before
+running the script to override it. If you need to change this allowlist later,
 re-run the script to create the proxy with the new value.
 
-### Third-party model providers (Bedrock / Vertex)
+### Third-party model providers
+
+#### DeepSeek
+
+DeepSeek exposes an Anthropic-compatible Messages API at
+`https://api.deepseek.com/anthropic`. Set a DeepSeek key and the pipeline
+routes the in-container Claude Code CLI there — no request goes to
+`api.anthropic.com`:
+
+```bash
+export DEEPSEEK_API_KEY=sk-...          # DeepSeek platform key
+export DEEPSEEK_MODEL=deepseek-v4-pro   # optional; this is the default
+bin/vp-sandboxed run rust-canary --model deepseek-v4-pro
+```
+
+`harness/auth.py` injects `ANTHROPIC_BASE_URL`, `ANTHROPIC_AUTH_TOKEN`, and
+per-class model pins (`ANTHROPIC_DEFAULT_OPUS/SONNET/HAIKU_MODEL`,
+`CLAUDE_CODE_SUBAGENT_MODEL`), and derives the egress allowlist as
+`api.deepseek.com:443`. `deepseek-flash` is the small/fast tier; override it
+with `DEEPSEEK_SMALL_FAST_MODEL`. A DeepSeek key takes precedence over any
+ambient Anthropic credentials, so the sandbox cannot silently fall back to
+Anthropic.
+
+#### Bedrock / Vertex
 
 **Amazon Bedrock.** Before running `setup_sandbox.sh`, set:
 

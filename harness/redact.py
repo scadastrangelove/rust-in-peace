@@ -24,6 +24,9 @@ import os
 # The env vars whose *values* are credentials. Mirrors auth.resolve_auth_env.
 _SECRET_ENV_KEYS = (
     "ANTHROPIC_API_KEY",
+    "ANTHROPIC_AUTH_TOKEN",
+    "DEEPSEEK_API_KEY",
+    "DEEPSEEK_AUTH_TOKEN",
     "CLAUDE_CODE_OAUTH_TOKEN",
     "AWS_BEARER_TOKEN_BEDROCK",
     "AWS_SECRET_ACCESS_KEY",

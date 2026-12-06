@@ -58,6 +58,8 @@ cd <repo-root>
 python3 -m venv .venv
 .venv/bin/pip install -e .
 export ANTHROPIC_API_KEY=sk-ant-...        # or CLAUDE_CODE_OAUTH_TOKEN, or Bedrock — see docs/agent-sandbox.md
+# DeepSeek (Anthropic-compatible endpoint; no Anthropic egress):
+# export DEEPSEEK_API_KEY=sk-...; export VULN_PIPELINE_MODEL=deepseek-v4-pro
 export VULN_PIPELINE_MODEL=<model-id>      # Claude Opus recommended; override per-call with --model
 
 # Installs gVisor, builds the target + agent images, verifies isolation; needs sudo.

@@ -62,18 +62,29 @@ class Handler(BaseHTTPRequestHandler):
 
     @staticmethod
     def _pump(a: socket.socket, b: socket.socket) -> None:
-        a.setblocking(False)
-        b.setblocking(False)
+        # Sockets stay *blocking*: `select` tells us when a side is readable,
+        # then `sendall` applies backpressure until the peer drains. Setting
+        # them non-blocking (the previous behaviour) made `sendall` raise
+        # EAGAIN as soon as a large request body (e.g. the Claude CLI's ~100 KB
+        # prompt/tools payload, forwarded in 64 KB chunks) filled the send
+        # buffer, killing the tunnel with ECONNRESET. Half-close is propagated
+        # so one direction finishing doesn't tear down the other.
+        open_socks = {a, b}
         try:
-            while True:
-                r, _, _ = select.select([a, b], [], [], 60)
+            while open_socks:
+                r, _, _ = select.select(list(open_socks), [], [], 120)
                 if not r:
                     return
                 for src in r:
                     dst = b if src is a else a
                     data = src.recv(65536)
                     if not data:
-                        return
+                        open_socks.discard(src)
+                        try:
+                            dst.shutdown(socket.SHUT_WR)
+                        except OSError:
+                            pass
+                        continue
                     dst.sendall(data)
         except OSError:
             pass
