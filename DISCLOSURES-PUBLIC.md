@@ -43,8 +43,8 @@ methodology. Counts below are now mechanically derived from the reconciled CSV, 
 | | |
 |---|---:|
 | Reports filed — Rust open-source crates (across 28 projects) | 85 |
-| Resolved (fixed / merged) | 44 |
-| Open — awaiting vendor action (public issue/PR) | 21 |
+| Resolved (fixed / merged) | 45 |
+| Open — awaiting vendor action (public issue/PR) | 20 |
 | Closed — disputed, not a vulnerability, or declined | 11 |
 | Private, still awaiting vendor action (not yet resolved or rejected) | 9 |
 | — of which vendor has acknowledged and is actively fixing | 3 (RustDesk's remaining 3 of 9 — six are now fixed in `master` and counted above, incl. #4 Linux-clipboard via merged PR #16329 (2026-09-26); #5/#7/#8 confirmed and pending) |
@@ -69,14 +69,41 @@ _**October 2026 wave (separate pipeline — reproof + the rust-in-peace ai-agent
 ## TR-069 disclosure update
 
 **EasyCwmp 1.8.6.** We reported the findings to Piva Software on 8 October.
-We published the advisory on 22 November 2026. At publication we had received
-no vendor reply or confirmation of a fix. We will publish the technical details
-on **1 December 2026**. [EasyCwmp advisory](https://github.com/scadastrangelove/TRON-069/blob/main/EASY-CWMP-ADVISORY.md).
+We published the advisory on 22 November 2026 and added the technical details on
+**26 December 2026**. At first publication we had received no vendor reply.
+No fixed version is available: on 26 December the latest
+upstream commit was still the one we reviewed. An independent reporter described
+the command execution issue in
+[upstream issue #56](https://github.com/pivasoftware/easycwmp/issues/56) on 14 November.
+[EasyCwmp advisory](https://github.com/scadastrangelove/TRON-069/blob/main/EASY-CWMP-ADVISORY.md).
 
 **icwmp (IOPSYS).** On 15 October, IOPSYS confirmed fixes for all six reported
 vulnerabilities on its `devel` branch. The 22 November update links the seven
-fix commits so operators can check their downstream firmware.
-[icwmp bulletin and backport guidance](https://github.com/scadastrangelove/TRON-069/blob/main/PUBLIC-DISCLOSURES.md#icwmp-20261122).
+fix commits so operators can check their downstream firmware. On 25 December the
+public `release-7.6` and `release-7.6.3` branches still lacked these fixes.
+[icwmp bulletin and backport guidance](https://github.com/scadastrangelove/TRON-069/blob/main/PUBLIC-DISCLOSURES.md#icwmp-20261122) ·
+[release branch check](https://github.com/scadastrangelove/TRON-069/blob/main/PUBLIC-DISCLOSURES.md#icwmp-releases-20261226).
+
+**gSOAP (Genivia).** We found vulnerabilities in the old 2.7 line and in version
+2.8. Genivia calls them critical and says that 2.8.148
+[fixes all of them](https://www.genivia.com/advisory.html). Update to 2.8.149, or
+at least to 2.8.148, and rebuild the product. We have not tested the fixed builds
+ourselves. We plan to publish the technical details and CVE identifiers on
+**8 February 2027**. Many thanks to Robert van Engelen of Genivia for the quick
+fixes. [gSOAP notice and guidance for 2.7](https://github.com/scadastrangelove/TRON-069/blob/main/PUBLIC-DISCLOSURES.md#gsoap-20261226).
+
+**GenieACS.** We published six advisories on 20 October 2026, following CERT/CC's
+recommendation: one critical, four high and one medium. Fixes for several of the
+reported issues landed on `master` in October and November. On 26 December the
+latest stable release was still v1.2.16 from 29 March, which does not contain
+them. The `/ping` fix has been in stable releases since 1.2.15.
+[Advisories, upstream status and operator guidance](https://github.com/scadastrangelove/TRON-069/blob/main/PUBLIC-DISCLOSURES.md#genieacs-20261020).
+
+**FreeACS.** Eight findings have been public since 12 October 2026. The project is
+archived, so no upstream fix is expected, but its pages are still reachable from
+the internet: on 25 December Shodan showed six matches for the FreeACS title.
+That is a count of search matches, not of vulnerable servers.
+[FreeACS index](https://github.com/scadastrangelove/freeacs/issues/9).
 
 **ZTE ZXHN F670L (partial disclosure).** Four findings from our review of stock
 firmware **V1.1.20P3N4D** are public. The numbers follow our report to ZTE PSIRT.
@@ -107,7 +134,7 @@ Findings sent as (or since converted to) a public issue, pull request, or vendor
 | wirefilter (cloudflare) | 2026-08-21 | [#196](https://github.com/cloudflare/wirefilter/issues/196) | Medium | Closed — vendor confirmed accurate, no fix planned (2026-08-21; component being retired; classified defense-in-depth, requires a trusted caller to pass an invalid enum value) | `wirefilter_create_primitive_type` receives a `#[repr(u8)]` enum directly by value across the C ABI with no validation (real language-level UB); confirmed via a real C caller in both profiles, resolves to a controlled panic on this specific target |
 | wirefilter (cloudflare) | 2026-08-21 | [#191](https://github.com/cloudflare/wirefilter/issues/191) | Low-Medium | Open | A function's declared parameter type isn't enforced against the value it actually receives (parenthesized-field/`IsTrue` coercion delivers an `Array` where a `Map(Bool)` was declared) |
 | wirefilter (cloudflare) | 2026-08-21 | [#192](https://github.com/cloudflare/wirefilter/issues/192) | Low | Open | Regex-literal lexer's character-class tracking can silently fold later filter text into one pattern with no parse error |
-| wirefilter (cloudflare) | 2026-08-21 | [#193](https://github.com/cloudflare/wirefilter/issues/193) | Low | Open | `wirefilter_get_last_error()` returns a borrowed pointer with no documented lifetime, inconsistent with the rest of the FFI's owned-string convention |
+| wirefilter (cloudflare) | 2026-08-21 | [#193](https://github.com/cloudflare/wirefilter/issues/193) | Low | Resolved — the FFI layer was removed upstream ([`9d65a0f`](https://github.com/cloudflare/wirefilter/commit/9d65a0f), 2026-12-09) | `wirefilter_get_last_error()` returns a borrowed pointer with no documented lifetime, inconsistent with the rest of the FFI's owned-string convention |
 | wirefilter (cloudflare) | 2026-08-21 | [#190](https://github.com/cloudflare/wirefilter/issues/190) | Low | Open | `AlwaysListMatcher::match_value` always returns `false`, contradicting its own doc comment ("List that always matches") |
 | harfrust | 2026-08-06 | [#410](https://github.com/harfbuzz/harfrust/issues/410) | Medium | Resolved (2026-08-09, via merged [PR #411](https://github.com/harfbuzz/harfrust/pull/411), a maintainer/contributor fix by @youdie006) | GPOS cursive `attach_chain` i16 truncation → out-of-bounds slice index panic (process abort from a crafted font) |
 | Codex (openai/codex) | 2026-08-05 | [#37077](https://github.com/openai/codex/issues/37077) | Medium | Open — candidate patch posted 2026-08-07 (`openai/codex` restricts PR creation to collaborators; fix + regression test posted inline plus a cherry-pickable fork branch); no maintainer response yet | MCP OAuth login opens the server-supplied `authorization_endpoint` via `webbrowser::open` with no URL-scheme allowlist — a malicious/MITM MCP server can drive an arbitrary OS URL-handler |
@@ -220,17 +247,19 @@ TR-069/CWMP CPE agents and the embedded C SOAP/XML runtime (gSOAP) they build on
 
 | Target | Reported | Channel / Advisory ID | Status |
 |---|---|---|---|
-| CcspTr069Pa (RDK-B, code.rdkcentral.com) | 2026-10-10 | direct email — security@rdkcentral.com + support | Sent — 90-day embargo proposed; awaiting acknowledgement; technical detail withheld per policy |
-| gSOAP (Genivia) | 2026-10-09 | direct email — engelen@genivia.com + contact@genivia.com | **Acknowledged 2026-10-13** — vendor reviewing, timeline to follow; 90-day embargo proposed; technical detail withheld per policy |
+| CcspTr069Pa (RDK-B, code.rdkcentral.com) | 2026-10-10 | direct email — security@rdkcentral.com + support | Acknowledged and triaged by RDK; 90-day embargo proposed; coordination ongoing; technical detail withheld per policy |
+| gSOAP (Genivia) | 2026-10-09 | direct email — engelen@genivia.com + contact@genivia.com | **Fixed, according to the vendor** — update to 2.8.149, or at least 2.8.148. Technical details and CVE identifiers planned for 8 February 2027 ([update](#tr-069-disclosure-update)) |
 
 ### TR-069 ACS servers — October 2026 wave
 
-Open-source TR-069 ACS *servers* (the ACS side, opposite the CPE-client agents above), same pipeline and policy — channel and status only; no mechanism — _except FreeACS, whose upstream is archived read-only, so there is no private channel or coordinated-fix path and its technical detail is therefore already public (see its row)._ Tracked separately from the Rust-crate counts.
+Open-source TR-069 ACS *servers* (the ACS side, opposite the CPE-client agents above), same pipeline. Both named reports below are public. The FreeACS upstream is archived read-only, so it has no private channel or coordinated-fix path. Tracked separately from the Rust-crate counts.
 
 | Target | Reported | Channel | Status |
 |---|---|---|---|
-| GenieACS (genieacs/genieacs) | 2026-10-11 | direct email — support@genieacs.com + security + CERT/CC (GitHub private reporting disabled) | Sent — 45-day embargo suggested; awaiting acknowledgement; technical detail withheld per policy |
+| GenieACS (genieacs/genieacs) | 2026-10-11 | direct email — support@genieacs.com + security + CERT/CC (GitHub private reporting disabled) | **Published 2026-10-20** — six [advisories](https://github.com/scadastrangelove/genieacs/security/advisories) (1 Critical, 4 High, 1 Medium). [PR #423](https://github.com/genieacs/genieacs/pull/423) is open. Several fixes are on `master` and not yet in a stable release as of 2026-12-26 ([update](#tr-069-disclosure-update)) |
 | FreeACS (freeacs/freeacs) | 2026-10-12 | **upstream archived read-only since 2024-09-04** — its SECURITY.md "open an issue" channel is dead — so disclosed as public issues on the fork [scadastrangelove/freeacs](https://github.com/scadastrangelove/freeacs/issues) | **Published** — 8 findings + index ([#1](https://github.com/scadastrangelove/freeacs/issues/1)–[#9](https://github.com/scadastrangelove/freeacs/issues/9); 1 Critical, 5 High, 2 Medium). Technical detail is public (archived upstream = no coordinated-fix path) |
+
+_Further reports on open-source ACS servers were sent privately to their developers in December 2026. Their targets are withheld here until coordinated disclosure is complete._
 
 ### Broadband CPE device firmware — October 2026 wave
 
@@ -429,4 +458,12 @@ Chromium's 2 stay excluded from the total per existing convention. **New grand t
   1 Critical, 5 High, 2 Medium + index). Its ACS-servers row moved from not-yet-sent to **Published** with
   links. GenieACS remains the one ACS-server report still private (awaiting acknowledgement).
 - **2026-10-14** — **miniz_oxide #200 resolved** (gh-verified). Maintainer `oyvindln` closed #200 as completed via merged **[PR #204](https://github.com/Frommi/miniz_oxide/pull/204)** "Fix inflate match output bound check" (2026-10-13). Moved Open→Resolved (Resolved 43→44, Open 22→21). Siblings #198/#199/#201/#202 re-verified still open.
-- This list is updated as reports change status. Last updated: 2026-10-14.
+- **2026-12-26** — **TR-069 entries updated.** GenieACS moved to Published (six advisories, 20 October). gSOAP
+  is fixed according to Genivia, with details and CVE identifiers planned for 8 February 2027. The EasyCwmp technical
+  details are public. The icwmp fixes were still missing from the 7.6 release branches. RDK acknowledged the
+  CcspTr069Pa report. Entries of the other campaigns are unchanged in this update,
+  except wirefilter #193 below.
+- **2026-12-26** — **wirefilter #193 resolved.** Cloudflare removed the FFI layer in
+  [`9d65a0f`](https://github.com/cloudflare/wirefilter/commit/9d65a0f) and closed the issue on 2026-12-09. Moved
+  Open→Resolved (Resolved 44→45, Open 21→20). #194 and #196 concerned the same layer; they stay counted as Closed.
+- This list is updated as reports change status. Last updated: 2026-12-26 (TR-069 entries and wirefilter #193).
