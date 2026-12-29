@@ -59,6 +59,7 @@ def build_find_prompt(
     found_bugs_path: str | None = None,
     accept_dos: bool = False,
     reattack_harness: str | None = None,
+    target_note: str | None = None,
 ) -> str:
     focus = (
         f"\nFOCUS: concentrate this run on **{focus_area}**. Other entry points "

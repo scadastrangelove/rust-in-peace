@@ -125,6 +125,17 @@ def image_exists(tag: str) -> bool:
     return r.returncode == 0
 
 
+def image_label(tag: str, key: str) -> str:
+    """Return a label from an image's config, or ``""`` if absent/unreadable."""
+    r = subprocess.run(
+        ["docker", "image", "inspect", tag, "--format",
+         f'{{{{index .Config.Labels "{key}"}}}}'],
+        capture_output=True,
+        text=True,
+    )
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
 def exec_sh(
     container: str, command: str, timeout: int | None = None
 ) -> tuple[int, str, str]:

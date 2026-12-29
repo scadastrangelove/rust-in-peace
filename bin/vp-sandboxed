@@ -8,6 +8,13 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Optional local provider env, kept out of the repo. Use this to set
+# DEEPSEEK_API_KEY / DEEPSEEK_MODEL (or a key-file read) without editing config.
+ENV_FILE="${VULN_PIPELINE_ENV_FILE:-${HOME}/.config/vuln-pipeline/env}"
+if [ -r "$ENV_FILE" ]; then
+    # shellcheck disable=SC1090
+    . "$ENV_FILE"
+fi
 NET=${VULN_PIPELINE_AGENT_NETWORK:-vp-internal}
 PROXY_NAME=vp-egress-proxy
 RUNTIME=${VULN_PIPELINE_AGENT_RUNTIME:-runsc}

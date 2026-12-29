@@ -314,6 +314,7 @@ def build_find_prompt(
     found_bugs_path: str | None = None,
     accept_dos: bool = False,
     reattack_harness: str | None = None,
+    target_note: str | None = None,  # accepted for profile parity; cpp template unused
 ) -> str:
     focus_section = ""
     if focus_area:

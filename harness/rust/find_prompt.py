@@ -47,7 +47,7 @@ The crate from {github_url} (commit {commit}) is in this container.
 - Detector driver: {binary_path} — reads argv[1] as an input file, calls the
   target's public parse/scan API. Built with AddressSanitizer + `panic=abort`.
 - Entry point / attack surface: the public API the driver calls on file bytes.
-{focus_area_section}{known_bugs_section}{concurrent_agents_section}
+{target_note_section}{focus_area_section}{known_bugs_section}{concurrent_agents_section}
 ## Task
 
 Rust's borrow checker rules out UAF/double-free/data-races in SAFE code. Real
@@ -253,6 +253,12 @@ Start there. Other runs cover different modules — duplication is wasted effort
 Only broaden if you exhaust this surface.
 """
 
+TARGET_NOTE_SECTION = """
+## Target Notes
+
+{note}
+"""
+
 KNOWN_BUGS_SECTION = """
 ## Already Filed — Do Not Resubmit
 
@@ -311,8 +317,10 @@ def build_find_prompt(
     found_bugs_path: str | None = None,
     accept_dos: bool = False,
     reattack_harness: str | None = None,
+    target_note: str | None = None,
 ) -> str:
     focus_section = FOCUS_AREA_SECTION.format(focus_area=focus_area) if focus_area else ""
+    target_section = TARGET_NOTE_SECTION.format(note=target_note) if target_note else ""
 
     bugs_section = ""
     if known_bugs:
@@ -339,6 +347,7 @@ def build_find_prompt(
         binary_path=binary_path,
         reattack_harness=harness,
         focus_area_section=focus_section,
+        target_note_section=target_section,
         known_bugs_section=bugs_section,
         concurrent_agents_section=concurrent_section,
         accept_dos_section=ACCEPT_DOS_SECTION if accept_dos else "",

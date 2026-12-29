@@ -10,6 +10,7 @@ _REGION_RE = re.compile(r"^[a-z]{2}(-gov)?-[a-z]+-[0-9]+$")
 
 NO_AUTH_MSG = (
     "error: no model-API auth found. Set one of:\n"
+    "  DEEPSEEK_API_KEY                      (DeepSeek; Claude CLI via api.deepseek.com/anthropic)\n"
     "  CLAUDE_CODE_USE_BEDROCK=1 + AWS_REGION + (AWS_BEARER_TOKEN_BEDROCK or AWS_ACCESS_KEY_ID/SECRET)\n"
     "  CLAUDE_CODE_USE_VERTEX=1  + ANTHROPIC_VERTEX_PROJECT_ID + CLOUD_ML_REGION\n"
     "  ANTHROPIC_API_KEY                     (long-lived key)\n"
@@ -19,6 +20,38 @@ NO_AUTH_MSG = (
 _BEDROCK_OPTIONAL = ("AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY",
                      "AWS_SESSION_TOKEN", "AWS_BEARER_TOKEN_BEDROCK")
 _VERTEX_OPTIONAL = ("ANTHROPIC_VERTEX_PROJECT_ID", "CLOUD_ML_REGION")
+
+# DeepSeek exposes an Anthropic-compatible Messages API; Claude Code speaks it
+# natively. This is the only network destination a DeepSeek run needs.
+DEEPSEEK_BASE_URL = "https://api.deepseek.com/anthropic"
+DEEPSEEK_EGRESS_HOST = "api.deepseek.com:443"
+DEEPSEEK_DEFAULT_MODEL = "deepseek-v4-pro"
+DEEPSEEK_DEFAULT_SMALL_MODEL = "deepseek-flash"
+
+
+def _deepseek_env(auth_token: str) -> dict[str, str]:
+    """Env for the in-container ``claude -p`` to use DeepSeek instead of
+    Anthropic.
+
+    Mirrors the contract DeepSeek documents for Claude Code:
+    https://api-docs.deepseek.com/quick_start/agent_integrations/claude_code
+    (``ANTHROPIC_BASE_URL`` + ``ANTHROPIC_AUTH_TOKEN`` + per-class model pins).
+    No Anthropic telemetry marker is applied: it is 1P-only and meaningless
+    against a third-party endpoint.
+    """
+    model = os.environ.get("DEEPSEEK_MODEL") or DEEPSEEK_DEFAULT_MODEL
+    small = os.environ.get("DEEPSEEK_SMALL_FAST_MODEL") or DEEPSEEK_DEFAULT_SMALL_MODEL
+    return {
+        "ANTHROPIC_AUTH_TOKEN": auth_token,
+        "ANTHROPIC_BASE_URL": os.environ.get("DEEPSEEK_BASE_URL") or DEEPSEEK_BASE_URL,
+        "ANTHROPIC_MODEL": model,
+        "ANTHROPIC_DEFAULT_OPUS_MODEL": model,
+        "ANTHROPIC_DEFAULT_SONNET_MODEL": model,
+        "ANTHROPIC_DEFAULT_HAIKU_MODEL": small,
+        "CLAUDE_CODE_SUBAGENT_MODEL": model,
+        "CLAUDE_CODE_EFFORT_LEVEL": os.environ.get("DEEPSEEK_EFFORT_LEVEL") or "max",
+        "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "786432",
+    }
 
 
 def _with_small_fast_model(env: dict[str, str]) -> dict[str, str]:
@@ -64,10 +97,18 @@ def _with_usage_marker(env: dict[str, str]) -> dict[str, str]:
 def resolve_auth_env() -> dict[str, str] | None:
     """Resolve auth for the in-container ``claude -p`` process.
 
-    Precedence: Bedrock → Vertex → ANTHROPIC_API_KEY → CLAUDE_CODE_OAUTH_TOKEN.
+    Precedence: DeepSeek → Bedrock → Vertex → ANTHROPIC_API_KEY →
+    CLAUDE_CODE_OAUTH_TOKEN.
     Returns the env dict to set on the agent container, or None if no auth is
     configured. Misconfigured-but-selected providers print a specific diagnostic
     to stderr and return None (callers then print NO_AUTH_MSG)."""
+    # DeepSeek first: a key explicitly provisioned for this run must win over
+    # any ambient Anthropic credentials, so the sandbox can never fall through
+    # to api.anthropic.com.
+    if v := (os.environ.get("DEEPSEEK_API_KEY")
+             or os.environ.get("DEEPSEEK_AUTH_TOKEN")):
+        return _deepseek_env(v)
+
     if os.environ.get("CLAUDE_CODE_USE_BEDROCK") == "1":
         region = os.environ.get("AWS_REGION")
         if not region or not _REGION_RE.match(region):
@@ -136,6 +177,8 @@ def required_egress_hosts() -> list[str]:
     """host:port entries the current provider needs on the proxy allowlist.
     Called from setup_sandbox.sh / vp-sandboxed via ``python3 -c``; exits
     non-zero on misconfig so the shell ``|| die`` fires."""
+    if os.environ.get("DEEPSEEK_API_KEY") or os.environ.get("DEEPSEEK_AUTH_TOKEN"):
+        return [DEEPSEEK_EGRESS_HOST]
     if os.environ.get("CLAUDE_CODE_USE_BEDROCK") == "1":
         region = os.environ.get("AWS_REGION", "")
         if not _REGION_RE.match(region):

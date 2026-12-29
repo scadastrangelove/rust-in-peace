@@ -194,6 +194,28 @@ class AgentResult:
 
 DEFAULT_TOOLS = ["Read", "Write", "Bash"]
 
+# CLI result subtypes that are terminal budget exhaustion, not transient
+# failures. Resuming them spends another full max_turns/max_budget on the same
+# session (and bills it) without changing the outcome.
+_TERMINAL_RESULT_SUBTYPES = frozenset({"error_max_turns", "error_max_budget_usd"})
+
+
+def terminal_result_error(msg: dict) -> str | None:
+    """Return a terminal error string for a CLI ``result`` message that must
+    not be retried, or ``None`` when the message is not terminal.
+
+    ``run_agent`` raises for recoverable ``is_error`` results and resumes the
+    session; budget exhaustion is different — the agent consumed its turn
+    allowance and stopped. It is a clean "no crash this run", not a transport
+    failure.
+    """
+    if msg.get("type") != "result" or not msg.get("is_error"):
+        return None
+    subtype = msg.get("subtype")
+    if subtype in _TERMINAL_RESULT_SUBTYPES:
+        return f"{subtype}: {msg.get('result')}"
+    return None
+
 
 async def run_agent(
     prompt: str,
@@ -320,7 +342,15 @@ async def run_agent(
                         # on the FIRST result instead of waiting for stream
                         # exhaustion — otherwise a fuzzing agent with many
                         # background tasks never terminates. Error results
-                        # route through the resume path.
+                        # route through the resume path, except terminal budget
+                        # exhaustion (error_max_turns/_budget), which is a clean
+                        # end to this run, not a transient failure.
+                        terminal = terminal_result_error(msg)
+                        if terminal is not None:
+                            result.error = terminal
+                            proc.terminate()
+                            await proc.wait()
+                            return result
                         if msg.get("is_error"):
                             raise RuntimeError(
                                 f"CLI result is_error: {msg.get('result')}"

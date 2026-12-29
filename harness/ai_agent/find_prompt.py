@@ -17,7 +17,8 @@ from ..prompts.untrusted import make_nonce, sanitize_untrusted, untrusted_block
 def build_find_prompt(github_url: str, commit: str, source_root: str, binary_path: str,
                       focus_area: str | None = None, known_bugs: list[str] | None = None,
                       found_bugs_path: str | None = None, accept_dos: bool = False,
-                      reattack_harness: str | None = None) -> str:
+                      reattack_harness: str | None = None,
+                      target_note: str | None = None) -> str:
     focus = focus_area or "the deployed authority: entries, trust boundaries, tools, state, lifecycle"
     known = ""
     if known_bugs:

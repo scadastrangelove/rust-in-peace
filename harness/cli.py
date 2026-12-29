@@ -707,19 +707,29 @@ async def _run_all(
     system_prompt = build_system_prompt(args.engagement_context)
 
     # ── Build (once, shared by all runs) ──────────────────────────────────────────
-    print(color(f"[build] Building {target.image_tag} from {target.dockerfile_dir} ...", "dim"))
-    t0 = time.time()
-    try:
-        docker_ops.build(target.dockerfile_dir, target.image_tag)
-    except Exception as e:
-        results_root.mkdir(parents=True, exist_ok=True)
-        err = RunResult(
-            target=target.name, status="build_failed",
-            crash=None, verdict=None,
-            error=f"{type(e).__name__}: {e}",
-        )
-        return [(results_root, err)]
-    print(f"[build] done in {time.time() - t0:.1f}s")
+    if getattr(args, "no_build", False):
+        if not docker_ops.image_exists(target.image_tag):
+            results_root.mkdir(parents=True, exist_ok=True)
+            return [(results_root, RunResult(
+                target=target.name, status="build_failed",
+                crash=None, verdict=None,
+                error=f"--no-build: image {target.image_tag!r} not found",
+            ))]
+        print(color(f"[build] --no-build: using existing {target.image_tag}", "dim"))
+    else:
+        print(color(f"[build] Building {target.image_tag} from {target.dockerfile_dir} ...", "dim"))
+        t0 = time.time()
+        try:
+            docker_ops.build(target.dockerfile_dir, target.image_tag)
+        except Exception as e:
+            results_root.mkdir(parents=True, exist_ok=True)
+            err = RunResult(
+                target=target.name, status="build_failed",
+                crash=None, verdict=None,
+                error=f"{type(e).__name__}: {e}",
+            )
+            return [(results_root, err)]
+        print(f"[build] done in {time.time() - t0:.1f}s")
 
     # ── Focus areas (optional auto-discover via recon) ───────────────────────────
     # focus_areas.json is the checkpoint of record: written on every fresh run,
@@ -870,6 +880,9 @@ def main() -> int:
     p_run = sub.add_parser("run", help="Run find+grade against a target")
     p_run.add_argument("target", help="Target name (under ./targets/) or path to target dir")
     p_run.add_argument("--find-only", action="store_true", help="Skip grade stage")
+    p_run.add_argument("--no-build", action="store_true",
+                       help="Reuse an existing target image instead of rebuilding it "
+                            "(constrained/offline hosts; errors if the image is missing)")
     p_run.add_argument("--runs", type=int, default=None,
                        help="Number of independent runs (default: 5 for profile:rust — the "
                             "measured recall elbow, L13 — else 1). Recall is union-of-N; a "
@@ -923,6 +936,8 @@ def main() -> int:
                          help="Model string (required; or set VULN_PIPELINE_MODEL)")
     p_recon.add_argument("--max-turns", type=int, default=RECON_MAX_TURNS,
                          help=f"Recon-agent turn budget (default {RECON_MAX_TURNS})")
+    p_recon.add_argument("--no-build", action="store_true",
+                         help="Reuse an existing target image instead of rebuilding it (see `run --help`)")
     p_recon.add_argument("--engagement-context", type=Path, default=None,
                          help="Path to an authorization/engagement-scope file (see `run --help`)")
     p_recon.add_argument("--dangerously-no-sandbox", dest="dangerously_no_sandbox",
@@ -1204,12 +1219,19 @@ def _cmd_recon(args) -> int:
         return 1
     _warn_bedrock_model(args.model)
 
-    print(color(f"[build] Building {target.image_tag} ...", "dim", sys.stderr), file=sys.stderr)
-    try:
-        docker_ops.build(target.dockerfile_dir, target.image_tag)
-    except Exception as e:
-        print(f"error: build failed: {e}", file=sys.stderr)
-        return 1
+    if getattr(args, "no_build", False):
+        if not docker_ops.image_exists(target.image_tag):
+            print(f"error: --no-build but image {target.image_tag!r} not found", file=sys.stderr)
+            return 1
+        print(color(f"[build] --no-build: using existing {target.image_tag}", "dim", sys.stderr),
+              file=sys.stderr)
+    else:
+        print(color(f"[build] Building {target.image_tag} ...", "dim", sys.stderr), file=sys.stderr)
+        try:
+            docker_ops.build(target.dockerfile_dir, target.image_tag)
+        except Exception as e:
+            print(f"error: build failed: {e}", file=sys.stderr)
+            return 1
 
     print(color(f"[recon] Exploring {target.source_root} (model={args.model}) ...", "recon", sys.stderr), file=sys.stderr)
     areas, result = asyncio.run(run_recon(

@@ -31,6 +31,12 @@ AUTH_VARS = (
     "ANTHROPIC_SMALL_FAST_MODEL",
     "ANTHROPIC_CUSTOM_HEADERS",
     "VULN_PIPELINE_NO_TELEMETRY",
+    "DEEPSEEK_API_KEY",
+    "DEEPSEEK_AUTH_TOKEN",
+    "DEEPSEEK_MODEL",
+    "DEEPSEEK_SMALL_FAST_MODEL",
+    "DEEPSEEK_BASE_URL",
+    "DEEPSEEK_EFFORT_LEVEL",
 )
 
 
@@ -141,6 +147,50 @@ def test_precedence_bedrock_over_api_key(monkeypatch):
     env = resolve_auth_env()
     assert env and env.get("CLAUDE_CODE_USE_BEDROCK") == "1"
     assert "ANTHROPIC_API_KEY" not in env
+
+
+# ── DeepSeek ────────────────────────────────────────────────────────────────
+
+def test_deepseek(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-ds-x")
+    env = resolve_auth_env()
+    assert env is not None
+    assert env["ANTHROPIC_AUTH_TOKEN"] == "sk-ds-x"
+    assert env["ANTHROPIC_BASE_URL"] == "https://api.deepseek.com/anthropic"
+    assert env["ANTHROPIC_MODEL"] == "deepseek-v4-pro"
+    assert env["ANTHROPIC_DEFAULT_OPUS_MODEL"] == "deepseek-v4-pro"
+    assert env["ANTHROPIC_DEFAULT_SONNET_MODEL"] == "deepseek-v4-pro"
+    assert env["ANTHROPIC_DEFAULT_HAIKU_MODEL"] == "deepseek-flash"
+    assert env["CLAUDE_CODE_SUBAGENT_MODEL"] == "deepseek-v4-pro"
+    # No Anthropic 1P marker and no Anthropic API key on a DeepSeek run.
+    assert "ANTHROPIC_CUSTOM_HEADERS" not in env
+    assert "ANTHROPIC_API_KEY" not in env
+
+
+def test_deepseek_model_override(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-ds-x")
+    monkeypatch.setenv("DEEPSEEK_MODEL", "deepseek-flash[1m]")
+    monkeypatch.setenv("DEEPSEEK_SMALL_FAST_MODEL", "deepseek-flash")
+    env = resolve_auth_env()
+    assert env["ANTHROPIC_MODEL"] == "deepseek-flash[1m]"
+    assert env["ANTHROPIC_DEFAULT_OPUS_MODEL"] == "deepseek-flash[1m]"
+    assert env["ANTHROPIC_DEFAULT_HAIKU_MODEL"] == "deepseek-flash"
+
+
+def test_deepseek_auth_token_alias(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_AUTH_TOKEN", "tok")
+    env = resolve_auth_env()
+    assert env and env["ANTHROPIC_AUTH_TOKEN"] == "tok"
+
+
+def test_precedence_deepseek_over_anthropic(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "sk-ds-x")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-x")
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "tok")
+    env = resolve_auth_env()
+    assert env and env["ANTHROPIC_AUTH_TOKEN"] == "sk-ds-x"
+    assert "ANTHROPIC_API_KEY" not in env
+    assert "CLAUDE_CODE_OAUTH_TOKEN" not in env
 
 
 def test_vertex(monkeypatch):
@@ -260,6 +310,11 @@ def test_required_egress_hosts_1p():
     assert required_egress_hosts() == ["api.anthropic.com:443"]
 
 
+def test_required_egress_hosts_deepseek(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "x")
+    assert required_egress_hosts() == ["api.deepseek.com:443"]
+
+
 def test_required_egress_hosts_bedrock(monkeypatch):
     monkeypatch.setenv("CLAUDE_CODE_USE_BEDROCK", "1")
     monkeypatch.setenv("AWS_REGION", "us-east-1")
@@ -278,6 +333,17 @@ def test_check_egress_satisfied_ok():
     check_egress_satisfied("api.anthropic.com:443")
 
 
+def test_check_egress_satisfied_deepseek(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "x")
+    check_egress_satisfied("api.deepseek.com:443")
+
+
+def test_check_egress_satisfied_deepseek_not_anthropic(monkeypatch):
+    monkeypatch.setenv("DEEPSEEK_API_KEY", "x")
+    with pytest.raises(SystemExit, match="does not cover"):
+        check_egress_satisfied("api.anthropic.com:443")
+
+
 def test_check_egress_satisfied_missing_exits(monkeypatch):
     monkeypatch.setenv("CLAUDE_CODE_USE_BEDROCK", "1")
     monkeypatch.setenv("AWS_REGION", "us-east-1")
@@ -292,5 +358,5 @@ def test_check_egress_satisfied_wildcard_covers(monkeypatch):
 
 
 def test_no_auth_msg_lists_all_modes():
-    for s in ("BEDROCK", "VERTEX", "ANTHROPIC_API_KEY", "OAUTH"):
+    for s in ("BEDROCK", "VERTEX", "ANTHROPIC_API_KEY", "OAUTH", "DEEPSEEK_API_KEY"):
         assert s in NO_AUTH_MSG
